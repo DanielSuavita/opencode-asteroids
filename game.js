@@ -23,6 +23,292 @@ function pressed(code) {
   return val;
 }
 
+// ── Switch skin ────────────────────────────────────────────────────────────────
+const SKIN_KEYS = {
+  'Digit1': 0, 'Digit2': 1, 'Digit3': 2, 'Digit4': 3, 'Digit5': 4,
+  'Digit6': 5, 'Digit7': 6, 'Digit8': 7, 'Digit9': 8,
+  'Numpad1': 0, 'Numpad2': 1, 'Numpad3': 2, 'Numpad4': 3, 'Numpad5': 4,
+  'Numpad6': 5, 'Numpad7': 6, 'Numpad8': 7, 'Numpad9': 8,
+};
+
+window.addEventListener('keydown', e => {
+  if (SKIN_KEYS[e.code] !== undefined) {
+    e.preventDefault();
+    if (window.ship) {
+      window.ship.skin = SKIN_KEYS[e.code];
+    }
+  }
+});
+
+// ── Skins ──────────────────────────────────────────────────────────────────────
+// Definiciones de skins: id, nombre, color principal y función de dibujo personalizada.
+const skins = [
+  {
+    id: 0,
+    name: 'Default',
+    color: '#fff',
+    // Dibuja la silueta clásica blanca
+    drawShip: (ctx, x, y, angle, w, h) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1.5;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(w * 0.6, 0);
+      ctx.lineTo(-w * 0.3, -h * 0.45);
+      ctx.lineTo(-w * 0.15, 0);
+      ctx.lineTo(-w * 0.3, h * 0.45);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+    },
+  },
+  {
+    id: 1,
+    name: 'Roja',
+    color: '#ff4444',
+    drawShip: (ctx, x, y, angle, w, h) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.strokeStyle = '#ff4444';
+      ctx.lineWidth = 2;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(w * 0.6, 0);
+      ctx.lineTo(-w * 0.35, -h * 0.5);
+      ctx.lineTo(-w * 0.2, 0);
+      ctx.lineTo(-w * 0.35, h * 0.5);
+      ctx.closePath();
+      ctx.stroke();
+      // Detalle: llama roja en el motor
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.25, -h * 0.2);
+      ctx.lineTo(-w * 0.6 - rand(4, 12), 0);
+      ctx.lineTo(-w * 0.25, h * 0.2);
+      ctx.strokeStyle = 'rgba(255, 100, 0, 0.9)';
+      ctx.stroke();
+      ctx.restore();
+    },
+  },
+  {
+    id: 2,
+    name: 'Verde',
+    color: '#44ff44',
+    drawShip: (ctx, x, y, angle, w, h) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.strokeStyle = '#44ff44';
+      ctx.lineWidth = 2;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(w * 0.6, 0);
+      ctx.lineTo(-w * 0.35, -h * 0.5);
+      ctx.lineTo(-w * 0.2, 0);
+      ctx.lineTo(-w * 0.35, h * 0.5);
+      ctx.closePath();
+      ctx.stroke();
+      // Patrón de borde verde neón con gradiente sutil
+      ctx.globalAlpha = 0.8;
+      ctx.strokeStyle = '#00ff00';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.6, 0);
+      ctx.lineTo(-w * 0.35, -h * 0.5);
+      ctx.lineTo(-w * 0.2, 0);
+      ctx.lineTo(-w * 0.35, h * 0.5);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.restore();
+    },
+  },
+  {
+    id: 3,
+    name: 'Azul',
+    color: '#4488ff',
+    drawShip: (ctx, x, y, angle, w, h) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.strokeStyle = '#4488ff';
+      ctx.lineWidth = 1.5;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(w * 0.6, 0);
+      ctx.lineTo(-w * 0.3, -h * 0.4);
+      ctx.lineTo(-w * 0.15, 0);
+      ctx.lineTo(-w * 0.3, h * 0.4);
+      ctx.closePath();
+      ctx.stroke();
+      // Cuadrado en el centro (simulando reactor)
+      ctx.fillStyle = 'rgba(20, 60, 180, 0.5)';
+      ctx.fillRect(-w * 0.1, -h * 0.1, w * 0.2, h * 0.2);
+      ctx.restore();
+    },
+  },
+  {
+    id: 4,
+    name: 'Dorado',
+    color: '#ffd700',
+    drawShip: (ctx, x, y, angle, w, h) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.strokeStyle = '#ffd700';
+      ctx.lineWidth = 2;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(w * 0.6, 0);
+      ctx.lineTo(-w * 0.35, -h * 0.5);
+      ctx.lineTo(-w * 0.2, 0);
+      ctx.lineTo(-w * 0.35, h * 0.5);
+      ctx.closePath();
+      ctx.stroke();
+      // Brillo simulado: línea adicional
+      ctx.strokeStyle = 'rgba(255, 255, 200, 0.6)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.6, 0);
+      ctx.lineTo(-w * 0.1, -h * 0.3);
+      ctx.stroke();
+      ctx.restore();
+    },
+  },
+  {
+    id: 5,
+    name: 'Cian',
+    color: '#00ffff',
+    drawShip: (ctx, x, y, angle, w, h) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.strokeStyle = '#00ffff';
+      ctx.lineWidth = 2;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(w * 0.6, 0);
+      ctx.lineTo(-w * 0.35, -h * 0.5);
+      ctx.lineTo(-w * 0.2, 0);
+      ctx.lineTo(-w * 0.35, h * 0.5);
+      ctx.closePath();
+      ctx.stroke();
+      // Patrón de diamante cian
+      ctx.strokeStyle = '#00ffff';
+      ctx.lineWidth = 1;
+      ctx.globalAlpha = 0.5;
+      ctx.beginPath();
+      ctx.moveTo(0, -h * 0.5);
+      ctx.lineTo(w * 0.6, 0);
+      ctx.lineTo(0, h * 0.5);
+      ctx.lineTo(-w * 0.6, 0);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.restore();
+    },
+  },
+  {
+    id: 6,
+    name: 'Magenta',
+    color: '#ff00ff',
+    drawShip: (ctx, x, y, angle, w, h) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.strokeStyle = '#ff00ff';
+      ctx.lineWidth = 2;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(w * 0.6, 0);
+      ctx.lineTo(-w * 0.35, -h * 0.5);
+      ctx.lineTo(-w * 0.2, 0);
+      ctx.lineTo(-w * 0.35, h * 0.5);
+      ctx.closePath();
+      ctx.stroke();
+      // Patrón de rayos
+      ctx.globalAlpha = 0.7;
+      for (let i = 0; i < 8; i++) {
+        const a = (angle + (i * Math.PI / 4));
+        const len = Math.max(w, h) * 0.3;
+        ctx.beginPath();
+        ctx.moveTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
+        ctx.lineTo(x + Math.cos(a) * (len + w * 0.4), y + Math.sin(a) * (len + h * 0.4));
+        ctx.strokeStyle = '#ff00ff';
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      ctx.restore();
+    },
+  },
+  {
+    id: 7,
+    name: 'Pixel',
+    color: '#777',
+    drawShip: (ctx, x, y, angle, w, h) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.strokeStyle = '#777';
+      ctx.lineWidth = 2;
+      ctx.lineJoin = 'round';
+      // Dibujo estilo pixel art: triángula llena con borde
+      ctx.fillStyle = '#555';
+      ctx.beginPath();
+      ctx.moveTo(w * 0.6, 0);
+      ctx.lineTo(-w * 0.35, -h * 0.5);
+      ctx.lineTo(-w * 0.2, 0);
+      ctx.lineTo(-w * 0.35, h * 0.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Ojos estilo pixel pequeños
+      ctx.fillStyle = '#fff';
+      ctx.globalAlpha = 0.8;
+      ctx.font = '10px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('(', -w * 0.15, -h * 0.15);
+      ctx.fillText(')', -w * 0.15, h * 0.15);
+      ctx.globalAlpha = 1;
+      ctx.restore();
+    },
+  },
+  {
+    id: 8,
+    name: 'Delta',
+    color: '#ff6600',
+    drawShip: (ctx, x, y, angle, w, h) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.strokeStyle = '#ff6600';
+      ctx.lineWidth = 2;
+      ctx.lineJoin = 'round';
+      // Forma delta alada
+      ctx.beginPath();
+      ctx.moveTo(w * 0.6, 0);
+      ctx.lineTo(-w * 0.5, -h * 0.5);
+      ctx.lineTo(0, -h * 0.1);
+      ctx.lineTo(w * 0.5, -h * 0.5);
+      ctx.closePath();
+      ctx.stroke();
+      // Segunda capa delta invertida
+      ctx.beginPath();
+      ctx.moveTo(w * 0.6, 0);
+      ctx.lineTo(-w * 0.5, h * 0.5);
+      ctx.lineTo(0, h * 0.1);
+      ctx.lineTo(w * 0.5, h * 0.5);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+    },
+  },
+];
+
 // ── Utils ─────────────────────────────────────────────────────────────────────
 const wrap  = (v, max) => ((v % max) + max) % max;
 const dist  = (a, b)   => Math.hypot(a.x - b.x, a.y - b.y);
@@ -134,6 +420,7 @@ class Ship {
     this.shootCooldown = 0;
     this.dead          = false;
     this.speedBoost    = 0;
+    this.skin          = 0; // índice del skin actual
   }
 
   update(dt) {
@@ -175,33 +462,40 @@ class Ship {
     // Parpadeo durante invencibilidad de reaparición
     if (this.invincible > 0 && Math.floor(this.invincible * 8) % 2 === 0) return;
 
-    ctx.save();
-    ctx.translate(this.x, this.y);
-    ctx.rotate(this.angle);
-    ctx.strokeStyle = this.speedBoost > 0 ? '#ff0' : '#fff';
-    ctx.lineWidth   = 1.5;
-    ctx.lineJoin    = 'round';
+    const skin = skins[this.skin];
+    if (skin && skin.drawShip) {
+      // Usar la función de dibujo personalizada del skin
+      skin.drawShip(ctx, this.x, this.y, this.angle, this.radius * 2, this.radius * 2.5);
+    } else {
+      // Dibujo clásico por defecto
+      ctx.save();
+      ctx.translate(this.x, this.y);
+      ctx.rotate(this.angle);
+      ctx.strokeStyle = this.speedBoost > 0 ? '#ff0' : skin.color;
+      ctx.lineWidth   = 1.5;
+      ctx.lineJoin    = 'round';
 
-    // Silueta clásica: triángulo con muesca trasera
-    ctx.beginPath();
-    ctx.moveTo( 20,  0);   // nariz
-    ctx.lineTo(-12, -9);   // ala izquierda
-    ctx.lineTo( -7,  0);   // muesca trasera
-    ctx.lineTo(-12,  9);   // ala derecha
-    ctx.closePath();
-    ctx.stroke();
-
-    // Llama del propulsor
-    if (this.thrusting && Math.random() > 0.35) {
+      // Silueta clásica: triángulo con muesca trasera
       ctx.beginPath();
-      ctx.moveTo(-8, -4);
-      ctx.lineTo(-8 - rand(6, 14), 0);
-      ctx.lineTo(-8,  4);
-      ctx.strokeStyle = 'rgba(255, 130, 0, 0.85)';
+      ctx.moveTo( 20,  0);   // nariz
+      ctx.lineTo(-12, -9);   // ala izquierda
+      ctx.lineTo( -7,  0);   // muesca trasera
+      ctx.lineTo(-12,  9);   // ala derecha
+      ctx.closePath();
       ctx.stroke();
-    }
 
-    ctx.restore();
+      // Llama del propulsor
+      if (this.thrusting && Math.random() > 0.35) {
+        ctx.beginPath();
+        ctx.moveTo(-8, -4);
+        ctx.lineTo(-8 - rand(6, 14), 0);
+        ctx.lineTo(-8,  4);
+        ctx.strokeStyle = 'rgba(255, 130, 0, 0.85)';
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
   }
 }
 
@@ -416,6 +710,7 @@ function spawnAsteroids(count) {
 
 function initGame() {
   ship              = new Ship();
+  window.ship       = ship;
   bullets       = [];
   asteroids     = [];
   particles     = [];
@@ -594,6 +889,12 @@ function drawHUD() {
 
   ctx.textAlign = 'left';
   ctx.fillText(`SCORE  ${score}`, 14, 26);
+
+  // Indicador de skin
+  const skin = skins[ship.skin];
+  ctx.textAlign = 'right';
+  ctx.fillStyle = skin ? skin.color : '#fff';
+  ctx.fillText(`SKIN: ${skin.name}`, W - 14, 26);
 
   ctx.textAlign = 'center';
   ctx.fillText(`NIVEL ${level}`, W / 2, 26);
