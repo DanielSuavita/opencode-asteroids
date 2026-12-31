@@ -409,18 +409,19 @@ class Ship {
   constructor() { this.reset(); }
 
   reset() {
-    this.x      = W / 2;
-    this.y      = H / 2;
-    this.angle  = -Math.PI / 2;
-    this.vx     = 0;
-    this.vy     = 0;
-    this.radius = 12;
+    this.x       = W / 2;
+    this.y       = H / 2;
+    this.angle   = -Math.PI / 2;
+    this.vx      = 0;
+    this.vy      = 0;
+    this.radius  = 12;
     this.thrusting     = false;
     this.invincible    = 3;
     this.shootCooldown = 0;
     this.dead          = false;
     this.speedBoost    = 0;
     this.skin          = 0; // índice del skin actual
+    this.tripleShot    = 0;
   }
 
   update(dt) {
@@ -428,6 +429,7 @@ class Ship {
     if (this.invincible    > 0) this.invincible    -= dt;
     if (this.shootCooldown > 0) this.shootCooldown -= dt;
     if (this.speedBoost    > 0) this.speedBoost    -= dt;
+    if (this.tripleShot    > 0) this.tripleShot    -= dt;
 
     const ROT   = 3.5;   // rad/s
     const THRUST = this.speedBoost > 0 ? 520 : 260; // px/s² (doble velocidad)
@@ -454,6 +456,13 @@ class Ship {
     const NOSE = 21;
     const ox = this.x + Math.cos(this.angle) * NOSE;
     const oy = this.y + Math.sin(this.angle) * NOSE;
+
+    if (this.tripleShot > 0) {
+      const spread = 0.15; // ±7.5° en radianes
+      const angles = [this.angle - spread, this.angle, this.angle + spread];
+      return angles.map(a => new Bullet(ox, oy, a));
+    }
+
     return [new Bullet(ox, oy, this.angle)];
   }
 
@@ -568,6 +577,49 @@ class PowerUp {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('V', 0, 0);
+    ctx.restore();
+  }
+}
+
+// Power-up: Triple Shot ───────────────────────────────────────────────────────
+// Por 5 segundos, la nave dispara 3 balas en línea recta con ligero spread.
+class TripleShotPowerUp {
+  constructor() {
+    this.x = rand(40, W - 40);
+    this.y = rand(40, H - 40);
+    const angle = rand(0, Math.PI * 2);
+    const speed = rand(60, 120);
+    this.vx = Math.cos(angle) * speed;
+    this.vy = Math.sin(angle) * speed;
+    this.radius = 12;
+    this.dead = false;
+    this.ttl = 8;
+    this.type = 'tripleShot';
+  }
+
+  update(dt) {
+    this.x = wrap(this.x + this.vx * dt, W);
+    this.y = wrap(this.y + this.vy * dt, H);
+    this.ttl -= dt;
+    if (this.ttl <= 0) this.dead = true;
+  }
+
+  draw() {
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    ctx.strokeStyle = '#f0f';
+    ctx.fillStyle = '#f0f';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fill();
+    // Número 3 en el centro
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 14px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('3', 0, 0);
     ctx.restore();
   }
 }
@@ -691,7 +743,8 @@ class Meteor {
 }
 // ── Estado del juego ──────────────────────────────────────────────────────────
 let ship, bullets, asteroids, meteors, particles, powerUp;
-let powerUpSpawnTimer, meteorSpawnTimer;
+let tripleShotPowerUp;
+let powerUpSpawnTimer, meteorSpawnTimer, tripleShotSpawnTimer;
 let score, lives, level;
 let state;      // 'playing' | 'dead' | 'gameover'
 let deadTimer;
@@ -715,8 +768,10 @@ function initGame() {
   asteroids     = [];
   particles     = [];
   powerUp       = null;
+  tripleShotPowerUp = null;
   meteors       = [];
   meteorSpawnTimer = rand(3, 6);
+  tripleShotSpawnTimer = rand(8, 15);
   score     = 0;
   lives     = 3;
   level     = 1;
@@ -732,6 +787,7 @@ function nextLevel() {
   meteors   = [];
   meteorSpawnTimer = rand(3, 6);
   powerUp   = null;
+  tripleShotPowerUp = null;
   ship.reset();
   spawnAsteroids(3 + level);
 }
@@ -798,6 +854,23 @@ function update(dt) {
       explode(ship.x, ship.y, 12);
     }
     if (powerUp.dead) powerUp = null;
+  }
+
+  // Power-up: Triple Shot
+  if (tripleShotSpawnTimer > 0) {
+    tripleShotSpawnTimer -= dt;
+  } else if (!tripleShotPowerUp) {
+    tripleShotPowerUp = new TripleShotPowerUp();
+    tripleShotSpawnTimer = rand(8, 15);
+  }
+  if (tripleShotPowerUp) {
+    tripleShotPowerUp.update(dt);
+    if (dist(ship, tripleShotPowerUp) < ship.radius + tripleShotPowerUp.radius) {
+      ship.tripleShot = 5;
+      tripleShotPowerUp.dead = true;
+      explode(ship.x, ship.y, 12);
+    }
+    if (tripleShotPowerUp.dead) tripleShotPowerUp = null;
   }
 
   // Estrella fugaz: aparece esporádicamente, cruza rápido y se desvanece
@@ -923,6 +996,30 @@ function drawHUD() {
     ctx.fillStyle = '#fff';
   }
 
+  if (ship && ship.tripleShot > 0) {
+    ctx.fillStyle = '#f0f';
+    ctx.fillText(`TRIPLE SHOT ${ship.tripleShot.toFixed(1)}s`, W / 2, 50);
+
+    // Barra de tiempo restante del power-up
+    const BAR_W = 200;
+    const BAR_H = 8;
+    const BAR_X = W / 2 - BAR_W / 2;
+    const BAR_Y = 70;
+    const progress = ship.tripleShot / 5;
+
+    ctx.fillStyle = 'rgba(255, 0, 255, 0.25)';
+    ctx.fillRect(BAR_X, BAR_Y, BAR_W, BAR_H);
+
+    ctx.fillStyle = '#f0f';
+    ctx.fillRect(BAR_X, BAR_Y, BAR_W * progress, BAR_H);
+
+    ctx.strokeStyle = '#f0f';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(BAR_X, BAR_Y, BAR_W, BAR_H);
+
+    ctx.fillStyle = '#fff';
+  }
+
   for (let i = 0; i < lives; i++)
     drawLifeIcon(W - 16 - i * 22, 18);
 
@@ -947,6 +1044,7 @@ function draw() {
   meteors.forEach(m => m.draw());
   bullets.forEach(b => b.draw());
   if (powerUp) powerUp.draw();
+  if (tripleShotPowerUp) tripleShotPowerUp.draw();
   ship.draw();
 
   drawHUD();
