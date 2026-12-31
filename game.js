@@ -278,9 +278,126 @@ class PowerUp {
   }
 }
 
+// ── Estrella fugaz ────────────────────────────────────────────────────────────
+// Cruza la pantalla rápido, envuelta en llamas, dura poco y se puede destruir.
+class Meteor {
+  constructor() {
+    const side = randInt(0, 3);
+    const r = 15;            // como un asteroide pequeño (RADII[1] = 16)
+    let x, y, angle;
+    if (side === 0) {        // sale por arriba
+      x = rand(0, W); y = -r - 5;
+      angle = rand(0.55 * Math.PI, 1.45 * Math.PI);
+    } else if (side === 1) { // sale por abajo
+      x = rand(0, W); y = H + r + 5;
+      angle = rand(-0.45 * Math.PI, 0.45 * Math.PI);
+    } else if (side === 2) { // sale por izquierda
+      x = -r - 5; y = rand(0, H);
+      angle = rand(-0.25 * Math.PI, 0.25 * Math.PI);
+    } else {                 // sale por derecha
+      x = W + r + 5; y = rand(0, H);
+      angle = rand(0.75 * Math.PI, 1.25 * Math.PI);
+    }
+
+    this.x = x;
+    this.y = y;
+    this.radius = r;
+    this.dead = false;
+    this.ttl = rand(2.4, 3.4); // poco tiempo en pantalla
+    this.life = this.ttl;
+    this.rot = rand(0, Math.PI * 2);
+    this.rotSpeed = rand(-2.5, 2.5);
+
+    const SPEED = rand(300, 420); // rápido, pero queda al alcance del disparo
+    this.vx = Math.cos(angle) * SPEED;
+    this.vy = Math.sin(angle) * SPEED;
+
+    // Silueta irregular, como un asteroide pequeño
+    const n = randInt(7, 10);
+    this.verts = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const vr = this.radius * rand(0.7, 1.0);
+      this.verts.push([Math.cos(a) * vr, Math.sin(a) * vr]);
+    }
+  }
+
+  update(dt) {
+    this.x = wrap(this.x + this.vx * dt, W);
+    this.y = wrap(this.y + this.vy * dt, H);
+    this.rot += this.rotSpeed * dt;
+    this.ttl -= dt;
+    if (this.ttl <= 0) this.dead = true;
+  }
+
+  draw() {
+    const alpha = Math.max(0, this.ttl / this.life);
+    const ang = Math.atan2(this.vy, this.vx);
+    const tail = rand(38, 58);
+
+    ctx.save();
+    ctx.translate(this.x, this.y);
+
+    // Resplandor de fuego
+    ctx.beginPath();
+    ctx.arc(0, 0, this.radius * 1.8, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 120, 20, 0.18)';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, 0, this.radius * 1.35, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 170, 50, 0.28)';
+    ctx.fill();
+
+    // Estela llameante orientada al movimiento
+    ctx.save();
+    ctx.rotate(ang);
+    const flames = [
+      { color: 'rgba(255, 60, 0, 0.5)',    width: tail,        spread: 9 },
+      { color: 'rgba(255, 140, 0, 0.65)',  width: tail * 0.75, spread: 6 },
+      { color: 'rgba(255, 230, 80, 0.85)', width: tail * 0.45, spread: 3 },
+    ];
+    for (const f of flames) {
+      ctx.beginPath();
+      ctx.moveTo(-this.radius * 0.5, -f.spread);
+      ctx.lineTo(-this.radius * 0.5 - f.width, rand(-3, 3));
+      ctx.lineTo(-this.radius * 0.5, f.spread);
+      ctx.closePath();
+      ctx.fillStyle = f.color;
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Cuerpo rocoso incandescente
+    ctx.save();
+    ctx.rotate(this.rot);
+    ctx.beginPath();
+    ctx.moveTo(this.verts[0][0], this.verts[0][1]);
+    for (let i = 1; i < this.verts.length; i++)
+      ctx.lineTo(this.verts[i][0], this.verts[i][1]);
+    ctx.closePath();
+    ctx.fillStyle = `rgba(150, 45, 0, ${(0.55 + 0.45 * alpha).toFixed(2)})`;
+    ctx.fill();
+    ctx.strokeStyle = `rgba(255, 220, 90, ${(0.5 + 0.5 * alpha).toFixed(2)})`;
+    ctx.lineWidth = 2;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+
+    // Núcleo fundido
+    ctx.beginPath();
+    ctx.moveTo(this.verts[0][0] * 0.45, this.verts[0][1] * 0.45);
+    for (let i = 1; i < this.verts.length; i++)
+      ctx.lineTo(this.verts[i][0] * 0.45, this.verts[i][1] * 0.45);
+    ctx.closePath();
+    ctx.fillStyle = `rgba(255, 230, 120, ${(0.35 + 0.5 * alpha).toFixed(2)})`;
+    ctx.fill();
+    ctx.restore();
+
+    ctx.restore();
+  }
+}
 // ── Estado del juego ──────────────────────────────────────────────────────────
-let ship, bullets, asteroids, particles, powerUp;
-let powerUpSpawnTimer;
+let ship, bullets, asteroids, meteors, particles, powerUp;
+let powerUpSpawnTimer, meteorSpawnTimer;
 let score, lives, level;
 let state;      // 'playing' | 'dead' | 'gameover'
 let deadTimer;
@@ -303,6 +420,8 @@ function initGame() {
   asteroids     = [];
   particles     = [];
   powerUp       = null;
+  meteors       = [];
+  meteorSpawnTimer = rand(3, 6);
   score     = 0;
   lives     = 3;
   level     = 1;
@@ -315,6 +434,8 @@ function nextLevel() {
   level++;
   bullets   = [];
   particles = [];
+  meteors   = [];
+  meteorSpawnTimer = rand(3, 6);
   powerUp   = null;
   ship.reset();
   spawnAsteroids(3 + level);
@@ -330,6 +451,7 @@ function killShip() {
   lives--;
   if (lives <= 0) {
     state = 'gameover';
+    meteors = [];
   } else {
     state     = 'dead';
     deadTimer = 2;
@@ -350,6 +472,8 @@ function update(dt) {
     particles.forEach(p => p.update(dt));
     particles = particles.filter(p => !p.dead);
     asteroids.forEach(a => a.update(dt));
+    meteors.forEach(m => m.update(dt));
+    meteors = meteors.filter(m => !m.dead);
     if (deadTimer <= 0) { state = 'playing'; ship.reset(); }
     return;
   }
@@ -381,6 +505,16 @@ function update(dt) {
     if (powerUp.dead) powerUp = null;
   }
 
+  // Estrella fugaz: aparece esporádicamente, cruza rápido y se desvanece
+  if (meteorSpawnTimer > 0) {
+    meteorSpawnTimer -= dt;
+  } else if (meteors.length < 1) {
+    meteors.push(new Meteor());
+    meteorSpawnTimer = rand(7, 12);
+  }
+  meteors.forEach(m => m.update(dt));
+  meteors = meteors.filter(m => !m.dead);
+
   bullets   = bullets.filter(b => !b.dead);
   particles = particles.filter(p => !p.dead);
 
@@ -399,6 +533,28 @@ function update(dt) {
   }
   asteroids = asteroids.filter(a => !a.dead).concat(newAsteroids);
   bullets   = bullets.filter(b => !b.dead);
+
+  // Bala vs estrella fugaz
+  for (const b of bullets) {
+    for (const m of meteors) {
+      if (!m.dead && !b.dead && dist(b, m) < b.radius + m.radius) {
+        b.dead = true;
+        m.dead = true;
+        score += 150;
+        explode(m.x, m.y, 10);
+      }
+    }
+  }
+
+  // Nave vs estrella fugaz
+  if (ship.invincible <= 0) {
+    for (const m of meteors) {
+      if (dist(ship, m) < ship.radius + m.radius) {
+        killShip();
+        break;
+      }
+    }
+  }
 
   // Nave vs asteroide
   if (ship.invincible <= 0) {
@@ -487,6 +643,7 @@ function draw() {
 
   particles.forEach(p => p.draw());
   asteroids.forEach(a => a.draw());
+  meteors.forEach(m => m.draw());
   bullets.forEach(b => b.draw());
   if (powerUp) powerUp.draw();
   ship.draw();
