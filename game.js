@@ -14,6 +14,9 @@ window.addEventListener('keydown', e => {
   keys[e.code] = true;
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code))
     e.preventDefault();
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+    ship.shield.duration = ship.shield.max;
+  }
 });
 window.addEventListener('keyup', e => { keys[e.code] = false; });
 
@@ -134,6 +137,7 @@ class Ship {
     this.shootCooldown = 0;
     this.dead          = false;
     this.speedBoost    = 0;
+    this.shield        = { duration: 0, max: 3, recharge: 3 }; // seconds
   }
 
   update(dt) {
@@ -141,6 +145,13 @@ class Ship {
     if (this.invincible    > 0) this.invincible    -= dt;
     if (this.shootCooldown > 0) this.shootCooldown -= dt;
     if (this.speedBoost    > 0) this.speedBoost    -= dt;
+    // Shield naturally drains over time (3s to fully drain if active)
+    // Only drains when currently above 0; player must press Shift to refill
+    if (this.shield.duration > 0) {
+      this.shield.duration -= dt;
+      if (this.shield.duration < 0) this.shield.duration = 0;
+    }
+    // No automatic recharge - player presses Shift to restore shield
 
     const ROT   = 3.5;   // rad/s
     const THRUST = this.speedBoost > 0 ? 520 : 260; // px/s² (doble velocidad)
@@ -178,6 +189,27 @@ class Ship {
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.angle);
+
+    // Dibujar escudo (fuerza field) - círculos concéntricos suaves
+    if (this.shield.duration > 0) {
+      const shieldPulse = 0.5 + 0.5 * Math.sin(this.shield.duration * 6);
+      const alpha = 0.2 + shieldPulse * 0.3;
+      ctx.strokeStyle = `rgba(0, 150, 255, ${alpha})`;
+      ctx.lineWidth = 4;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      // Círculos concéntricos para efecto de fuerza field
+      for (let i = 0; i < 5; i++) {
+        const radius = 24 + i * 8;
+        const innerAlpha = alpha * (1 - i * 0.15);
+        ctx.strokeStyle = `rgba(0, 150, 255, ${innerAlpha.toFixed(3)})`;
+        ctx.lineWidth = 3 + i;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
     ctx.strokeStyle = this.speedBoost > 0 ? '#ff0' : '#fff';
     ctx.lineWidth   = 1.5;
     ctx.lineJoin    = 'round';
@@ -546,7 +578,19 @@ function update(dt) {
     }
   }
 
-  // Nave vs estrella fugaz
+  // Nave vs estrella fugaz (el escudo absorbe el impacto)
+  if (ship.shield.duration > 0) {
+    for (const m of meteors) {
+      if (dist(ship, m) < ship.radius + m.radius) {
+        ship.shield.duration -= 0.5;
+        if (ship.shield.duration < 0) ship.shield.duration = 0;
+        // Dar invincibilidad breve de 2s cuando el escudo se rompe por impacto
+        ship.invincible = 2;
+        break;
+      }
+    }
+  }
+  // Si el escudo no estaba activo, verificar invencibilidad normal
   if (ship.invincible <= 0) {
     for (const m of meteors) {
       if (dist(ship, m) < ship.radius + m.radius) {
@@ -556,7 +600,19 @@ function update(dt) {
     }
   }
 
-  // Nave vs asteroide
+// Nave vs asteroide (el escudo absorbe el impacto)
+  if (ship.shield.duration > 0) {
+    for (const a of asteroids) {
+      if (dist(ship, a) < ship.radius + a.radius * 0.82) {
+        ship.shield.duration -= 0.5;
+        if (ship.shield.duration < 0) ship.shield.duration = 0;
+        // Dar invincibilidad breve de 2s cuando el escudo se rompe por impacto
+        ship.invincible = 2;
+        break;
+      }
+    }
+  }
+  // Si el escudo no estaba activo, verificar invencibilidad normal
   if (ship.invincible <= 0) {
     for (const a of asteroids) {
       if (dist(ship, a) < ship.radius + a.radius * 0.82) {
@@ -620,6 +676,29 @@ function drawHUD() {
     ctx.strokeRect(BAR_X, BAR_Y, BAR_W, BAR_H);
 
     ctx.fillStyle = '#fff';
+  }
+
+  // Barra de escudo
+  if (ship && ship.shield.duration > 0) {
+    const BAR_W = 200;
+    const BAR_H = 8;
+    const BAR_X = W / 2 - BAR_W / 2;
+    const BAR_Y = 78;
+    const progress = ship.shield.duration / ship.shield.max;
+
+    ctx.fillStyle = 'rgba(0, 150, 255, 0.25)';
+    ctx.fillRect(BAR_X, BAR_Y, BAR_W, BAR_H);
+
+    ctx.fillStyle = 'rgba(0, 150, 255, 0.7)';
+    ctx.fillRect(BAR_X, BAR_Y, BAR_W * progress, BAR_H);
+
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(BAR_X, BAR_Y, BAR_W, BAR_H);
+
+    ctx.fillStyle = '#fff';
+    ctx.font = '11px monospace';
+    ctx.fillText('ESCUDO', W / 2 - 60, 88);
   }
 
   for (let i = 0; i < lives; i++)
